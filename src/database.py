@@ -9,7 +9,9 @@ DB_NAME = os.path.join(BASE_DIR, "data", "media_review.db")
 
 def get_connection():
     os.makedirs(os.path.dirname(DB_NAME), exist_ok=True)
-    conn = sqlite3.connect(DB_NAME)
+    # timeout=30: if another thread/CLI is writing, wait up to 30s instead of
+    # failing with "database is locked" (needed for concurrent submissions)
+    conn = sqlite3.connect(DB_NAME, timeout=30)
     conn.row_factory = sqlite3.Row            # access columns by name
     conn.execute("PRAGMA foreign_keys = ON")  # SQLite ignores foreign keys unless enabled
     return conn
@@ -22,7 +24,9 @@ def init_db():
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL
+            name TEXT NOT NULL,
+            password_hash TEXT,
+            salt TEXT
         )""")
 
     cur.execute("""
@@ -41,6 +45,29 @@ def init_db():
             comment TEXT,
             FOREIGN KEY (media_id) REFERENCES media(id),
             FOREIGN KEY (user_id) REFERENCES users(id)
+        )""")
+
+    # A user's favorite media (the Observer pattern watches these)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            media_id INTEGER NOT NULL,
+            UNIQUE(user_id, media_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (media_id) REFERENCES media(id)
+        )""")
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            media_id INTEGER NOT NULL,
+            message TEXT NOT NULL,
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (media_id) REFERENCES media(id)
         )""")
 
     conn.commit()

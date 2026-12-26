@@ -1,0 +1,16 @@
+# media_id, rating, comment
+1, 5, Mind blowing
+1, 4, Great but confusing
+2, 5, Classic
+2, 5, Still funny
+3, 4, Inspiring
+4, 3, Slow in the middle
+5, 5, Feels like home
+5, 5, Wholesome
+6, 5, Brilliant acting
+7, 4, Nice melody
+8, 5, Love this song
+9, 4, Old but gold
+# the next two lines are deliberately invalid, to test error handling
+1, 9, Rating out of range
+99, 4, Media does not exist

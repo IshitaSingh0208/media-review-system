@@ -1,6 +1,19 @@
+# virtual environment
 venv/
+.venv/
+
+# python
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# runtime files
 *.db
+logs/
+.session
+
+# generated docs site
+site/
+
+# secrets
 .env
-.vscode/

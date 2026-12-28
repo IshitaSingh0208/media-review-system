@@ -25,7 +25,6 @@ def build_parser():
     p.add_argument("--notification", type=int, metavar="MEDIA_ID",
                    help="Follow a media item and see its notifications")
 
-    p.add_argument("--add-user", metavar="NAME", help="Add a user")
     p.add_argument("--list-users", action="store_true", help="List users")
 
     p.add_argument("--register", nargs=2, metavar=("NAME", "PASSWORD"),
@@ -123,10 +122,7 @@ def main():
             else:
                 print("No notifications for this media yet")
 
-        elif args.add_user:
-            new_id = services.add_user(args.add_user)
-            print(f"User added with id {new_id}")
-
+      
         elif args.list_users:
             for uid, name, total in services.list_users():
                 print(f"[{uid}] {name}  ({total} reviews)")

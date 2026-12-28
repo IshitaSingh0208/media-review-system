@@ -9,7 +9,6 @@
 | Get top-rated | `python media_review.py --top-rated` |
 | Get recommendations | `python media_review.py --recommend <user_id>` |
 | Get notifications | `python media_review.py --notification <media_id>` |
-| Add a user | `python media_review.py --add-user <name>` |
 | List users | `python media_review.py --list-users` |
 | Register (bonus) | `python media_review.py --register <name> <password>` |
 | Log in (bonus) | `python media_review.py --login <name> <password>` |

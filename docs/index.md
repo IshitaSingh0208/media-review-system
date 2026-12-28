@@ -19,7 +19,7 @@ rate them, search, and get recommendations.
 
 ## Features
 
-- Add users and review media (rating 1 to 5)
+- Register users and review media (rating 1 to 5)
 - Bulk review from a file using several threads
 - Search by title, top-rated list, personal recommendations
 - Notifications for favorite media, shown whenever the CLI runs

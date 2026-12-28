@@ -15,8 +15,8 @@ def build_parser():
     p.add_argument("--user", type=int, help="Act as this user id (overrides login)")
 
     p.add_argument("--list", action="store_true", help="View all media")
-    p.add_argument("--review", nargs=3, metavar=("MEDIA_ID", "RATING", "COMMENT"),
-                   help="Add a review")
+    p.add_argument("--review", nargs="+", metavar="VALUE",
+                   help="Add a review: MEDIA_ID RATING [COMMENT]  (comment is optional)")
     p.add_argument("--bulk-review", metavar="FILE_NAME",
                    help="Add many reviews from a file (media_id, rating, comment)")
     p.add_argument("--search", metavar="TITLE", help="Search by title")
@@ -25,6 +25,7 @@ def build_parser():
     p.add_argument("--notification", type=int, metavar="MEDIA_ID",
                    help="Follow a media item and see its notifications")
 
+    p.add_argument("--add-user", metavar="NAME", help="Add a user")
     p.add_argument("--list-users", action="store_true", help="List users")
 
     p.add_argument("--register", nargs=2, metavar=("NAME", "PASSWORD"),
@@ -72,7 +73,10 @@ def main():
                 print(media)
 
         elif args.review:
-            media_id, rating, comment = args.review
+            if len(args.review) < 2:
+                parser.error("--review needs MEDIA_ID and RATING (COMMENT is optional)")
+            media_id, rating, *comment_parts = args.review
+            comment = " ".join(comment_parts) or None      # no comment -> stored as empty
             services.add_review(int(media_id), user_id, int(rating), comment)
             print("Review added successfully")
 
@@ -118,6 +122,10 @@ def main():
                     print(f"  - {message} ({created})")
             else:
                 print("No notifications for this media yet")
+
+        elif args.add_user:
+            new_id = services.add_user(args.add_user)
+            print(f"User added with id {new_id}")
 
         elif args.list_users:
             for uid, name, total in services.list_users():

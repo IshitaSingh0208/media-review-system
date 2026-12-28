@@ -1,3 +1,4 @@
+import csv
 from concurrent.futures import ThreadPoolExecutor
 
 from src import cache
@@ -159,54 +160,65 @@ def recommend(user_id, limit=5):
 # ---------- bulk review with threading ----------
 
 def _parse_line(line):
-    """File format: media_id, rating, comment  (comment may contain commas)."""
-    parts = [p.strip() for p in line.split(",", 2)]
-    if len(parts) != 3:
-        raise ValueError("expected: media_id, rating, comment")
-    media_id, rating, comment = parts
+    """CSV row: media_id, rating[, comment].
+
+    The comment is optional. It may be in quotes or contain commas.
+    Returns (media_id, rating, comment) or raises ValueError.
+    """
+    row = next(csv.reader([line], skipinitialspace=True))
+    if len(row) < 2:
+        raise ValueError("expected: media_id, rating, comment (comment is optional)")
+
+    media_id, rating = row[0].strip(), row[1].strip()
+    comment = ", ".join(part.strip() for part in row[2:]) or None   # no comment -> None
+
     if not (media_id.isdigit() and rating.isdigit()):
         raise ValueError("media_id and rating must be numbers")
     return int(media_id), int(rating), comment
 
 
 def bulk_review(path, user_id=1, workers=4):
-    """Read reviews from a file and save them using several threads."""
+    """Read reviews from a CSV file and save them using several threads.
+
+    Returns {"total": rows checked, "success": rows saved, "errors": [(line_no, reason), ...]}
+    """
     log.info("Bulk review started: file=%s user=%s workers=%s", path, user_id, workers)
     with open(path, encoding="utf-8") as f:
-        lines = list(enumerate(f, start=1))
+        lines = list(enumerate(f, start=1))          # (line number, text)
 
-    jobs = []
-    errors = []
+    # Step 1: read and validate every row (no threads yet)
+    jobs = []            # rows that are valid and ready to save
+    parse_errors = []    # rows rejected before saving
     for line_no, raw in lines:
         line = raw.strip()
         if not line or line.startswith("#"):
-            continue                          # skip blank lines and comments
+            continue                                  # skip blank lines and comments
         if line.split(",")[0].strip().lower() == "media_id":
-            continue                          # skip a header row
+            continue                                  # skip the header row
         try:
             jobs.append((line_no, *_parse_line(line)))
         except ValueError as e:
             log.warning("Bulk review line %d skipped: %s", line_no, e)
-            errors.append((line_no, str(e)))
+            parse_errors.append((line_no, str(e)))
 
-    parse_failures = len(errors)
-
+    # Step 2: what ONE worker thread does with ONE row
     def worker(job):
         line_no, media_id, rating, comment = job
         try:
             add_review(media_id, user_id, rating, comment)
-            return line_no, None
-        except Exception as e:                # one bad line must not stop the others
+            return line_no, None                      # saved
+        except Exception as e:                        # one bad row must not stop the others
             return line_no, str(e)
 
+    # Step 3: a pool of workers saves the rows at the same time
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(worker, jobs))
 
-    for line_no, err in results:
-        if err:
-            errors.append((line_no, err))
+    # Step 4: count the results
+    save_errors = [(line_no, err) for line_no, err in results if err]
+    errors = sorted(parse_errors + save_errors)
+    total = len(jobs) + len(parse_errors)
+    success = len(jobs) - len(save_errors)
 
-    total = len(jobs) + parse_failures
-    success = len(jobs) - (len(errors) - parse_failures)
     log.info("Bulk review finished: %d/%d added", success, total)
-    return {"total": total, "success": success, "errors": sorted(errors)}
+    return {"total": total, "success": success, "errors": errors}
